@@ -111,6 +111,19 @@ logs/                        每次执行的日志（apply / touch_edit / port_*
 | 加推结果显示 `UNKNOWN` | 旧版只截页脚导致误报，已修复；复核仍以回抓的端口归属为准 |
 | 企业库房源改不了 | 编辑入口跳「发布房源」页；记 `UNKNOWN` 并跳过 |
 
+## 版本控制
+
+仓库已初始化，脚本与文档入库；日志、运行时数据、高德 key 已排除。
+
+```bash
+git status
+git add -A
+git commit -m "说明这次改了什么"
+git log --oneline
+```
+
+`data/title_overrides.csv`、`data/touch_exceptions.txt` 属于配置，会随代码一起入库。
+
 ## 注意
 
 - 脚本只操作 Chrome **前台活动标签页**，运行期间不要切换标签页或操作页面。
