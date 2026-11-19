@@ -19,7 +19,9 @@
 
 ```bash
 cd /Users/jiangmenglin/workspace/rent_house
-python3 scripts/run_flow.py             # 全自动执行
+python3 scripts/run_flow.py             # 全自动执行（启动时自动 caffeinate，防熄屏）
+./run.sh                                # 同上，显式用 caffeinate 包一层
+python3 scripts/run_flow.py --dry-run   # 只算方案，不写入
 ```
 
 一键脚本按顺序执行五步，任一步失败即停：
@@ -109,6 +111,7 @@ logs/                        每次执行的日志（apply / touch_edit / port_*
 | 点保存没反应 | 未勾选《房源发布规则》，脚本已自动勾选 |
 | 标题存完少 1 字 | 名称里的「·」被平台吞掉，取词阶段已统一去除 |
 | 加推结果显示 `UNKNOWN` | 旧版只截页脚导致误报，已修复；复核仍以回抓的端口归属为准 |
+| 跑到一半熄屏后大量 `LOAD_FAIL` | 显示器睡眠会让 Chrome 降频、页面加载变慢；脚本已自动 `caffeinate` 并重试失败项，运行期间不要合盖或手动锁屏 |
 | 企业库房源改不了 | 编辑入口跳「发布房源」页；记 `UNKNOWN` 并跳过 |
 
 ## 版本控制
@@ -127,5 +130,6 @@ git log --oneline
 ## 注意
 
 - 脚本只操作 Chrome **前台活动标签页**，运行期间不要切换标签页或操作页面。
+- 运行期间脚本会用 `caffeinate` 阻止显示器与系统睡眠；仍建议不要合盖、不要手动锁屏。
 - 端口取舍会下架/上架真实房源，正式执行前先 `--dry-run` 看方案。
 - 批量动作速度：改标题 12~15 秒/条，刷新编辑 10~12 秒/条，端口约 15 秒/条。

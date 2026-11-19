@@ -242,6 +242,8 @@ def main():
     LOGF = open(os.path.join(ROOT, "logs", "run_%s.log" % time.strftime("%Y%m%d_%H%M%S")), "a")
     log("run_flow %s | %s | dry-run=%s | skip=%s"
         % (time.strftime("%Y-%m-%d %H:%M:%S"), "DRY-RUN" if dry else "APPLY", dry, sorted(skip) or "-"))
+    if os.environ.get("RENTHOUSE_CAFFEINATE") == "1":
+        log("已启用 caffeinate：运行期间阻止显示器/系统睡眠")
 
     if not step_login():
         log("\n结果：登录失败，已停止。")
@@ -262,5 +264,17 @@ def main():
     return 0
 
 
+def _ensure_caffeinated():
+    """macOS 下自动用 caffeinate 重跑自己，防止熄屏导致页面加载超时"""
+    if sys.platform != "darwin" or os.environ.get("RENTHOUSE_CAFFEINATE") == "1":
+        return
+    caff = "/usr/bin/caffeinate"
+    if not os.path.exists(caff):
+        return
+    env = dict(os.environ, RENTHOUSE_CAFFEINATE="1")
+    os.execve(caff, [caff, "-dimsu", sys.executable, os.path.abspath(__file__)] + sys.argv[1:], env)
+
+
 if __name__ == "__main__":
+    _ensure_caffeinated()
     sys.exit(main())
