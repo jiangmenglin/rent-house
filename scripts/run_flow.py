@@ -189,6 +189,14 @@ def step_touch(dry):
     exc = touch_exceptions()
     left = [r for r in rows2 if not (r["last_edit"] or "").startswith(TODAY)]
     hard = [r for r in left if r["hid"] not in exc]
+    if hard:
+        log("有 %d 条未完成，自动重试一次：%s"
+            % (len(hard), "、".join(r["comm"] for r in hard)))
+        run(["scripts/touch_edit.py", "--apply", "--only", ",".join(r["hid"] for r in hard)])
+        run(["scripts/fetch_promotion_stats.py"])
+        rows2, _, _ = port_rows()
+        left = [r for r in rows2 if not (r["last_edit"] or "").startswith(TODAY)]
+        hard = [r for r in left if r["hid"] not in exc]
     log("复核：今日编辑 %d/%d，未完成 %d（企业库/异常跳过 %d）"
         % (len(rows2) - len(left), len(rows2), len(left), len(left) - len(hard)))
     if hard:
