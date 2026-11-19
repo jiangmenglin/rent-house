@@ -1,0 +1,32 @@
+# macOS
+.DS_Store
+
+# Python
+__pycache__/
+*.pyc
+
+# 密钥（不要入库）
+data/amap.txt
+
+# 运行日志
+logs/
+
+# 运行时数据（每次跑都会变）
+data/listings.tsv
+data/listings_prev.tsv
+data/promotion_stats.tsv
+data/titles.csv
+data/port_allocation_40.csv
+data/coin_candidates.csv
+data/map_cache/
+data/*_backup_*
+data/titles_new.csv
+data/titles_fix*.csv
+data/map_preview_*.csv
+data/map_sample_8.csv
+
+# 根目录的导出快照
+安居客房源清单_180套.csv
+安居客标题_30字纯地标版.csv
+
+data/titles_before_*.csv
