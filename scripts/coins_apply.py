@@ -183,6 +183,24 @@ def main():
     if not ok:
         print("设置页未加载出表单，放弃本次下单"); return 1
 
+    bal = js("(function(){var t=(document.body.innerText||'').replace(/\\s+/g,' ');var m=t.match(/账户可用余额\\s*([\\d.]+)/);return m?m[1]:'';})()")
+    try:
+        affordable = int(float(bal) // (BUDGET * DAYS)) if bal else None
+    except Exception:
+        affordable = None
+    if affordable is not None:
+        print("账户余额:", bal, "| 可负担:", affordable, "条")
+        if affordable <= 0:
+            print("余额不足，跳过精选推广"); return 1
+        if affordable < len(rows):
+            ids_list = ids.split(",")[:affordable]
+            rows = rows[:affordable]
+            ids = ",".join(ids_list)
+            navigate(SET % ids)
+            wait_until("document.querySelector('input[placeholder^=\"可设置\"]')")
+            time.sleep(2)
+            print("按余额裁剪为", len(rows), "条")
+
     bad = detect_unpromotable()
     if bad:
         add_exceptions(bad)

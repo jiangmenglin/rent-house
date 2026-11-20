@@ -154,15 +154,34 @@ def touch_exceptions():
     return out
 
 
+def coin_candidate_count():
+    p = os.path.join(ROOT, "data", "coin_candidates.csv")
+    if not os.path.exists(p):
+        return 0
+    rows = list(csv.DictReader(open(p, encoding="utf-8-sig")))
+    return sum(1 for r in rows if r.get("建议") == "建议")
+
+
 def step_coins(dry):
     log("\n== [2/4] 精选推广 ==")
-    code, _ = run(["scripts/coins_plan.py"])
-    if code != 0:
-        log("读取「还可推广」失败，跳过精选推广（不阻断后续步骤）。")
-        return True
-    code, _ = run(["scripts/coins_apply.py"] + (["--dry-run"] if dry else []))
-    if code != 0 and not dry:
-        log("精选推广下单异常，记录后继续后续步骤（不阻断）。")
+    for i in range(1, 7):
+        run(["scripts/fetch_listings.py"])
+        code, _ = run(["scripts/coins_plan.py"])
+        if code != 0:
+            log("读取「还可推广」失败，结束精选推广（不阻断后续步骤）。")
+            return True
+        left = coin_candidate_count()
+        if left == 0:
+            if i == 1:
+                log("没有符合条件的候选房源，跳过。")
+            break
+        log("第 %d 批：候选 %d 条" % (i, left))
+        code, _ = run(["scripts/coins_apply.py"] + (["--dry-run"] if dry else []))
+        if dry:
+            break
+        if code != 0:
+            log("本批下单未完成，结束精选推广（不阻断）。")
+            break
     return True
 
 
