@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""只读拉取「推广中」房源的点击 / 房态天数 / 质量分，并标记是否占用「普通端口」
+"""只读拉取房源数据（Chrome 当前登录的安居客经纪人后台）：
 
-数据来源（Chrome 当前登录的安居客经纪人后台）：
-  - /rentbroker/separation/houselist/search?searchAction=spreading        全部推广中
-  - 加 &tg=taocanputong                                                 只取普通端口（端口推广）
-  - /rentbroker/separation/houselist/zfclick?houseIds=...                choice_today / choice_total
-  - /rentbroker/separation/houselist/zfinfo?houseIds=...                 主动房态 passdays、质量分、政府核验
-输出：data/promotion_stats.tsv
+  - 推广中：点击 / 房态天数 / 质量分 / 是否占普通端口  -> data/promotion_stats.tsv
+  - 未推广：房态天数 / 质量分 / 核验状态              -> data/unspread_stats.tsv
+
+数据来源：
+  /rentbroker/separation/houselist/search?searchAction=spreading|unSpread
+  /rentbroker/separation/houselist/search?...&tg=taocanputong   只取普通端口
+  /rentbroker/separation/houselist/zfclick?houseIds=...          choice_today / choice_total
+  /rentbroker/separation/houselist/zfinfo?houseIds=...           主动房态 passdays / 质量分 / 政府核验
 """
 import json, os, subprocess, sys
 
@@ -23,18 +25,18 @@ def js(code):
     return r.stdout.strip()
 
 
-def list_houses(tg=""):
+def list_houses(action="spreading", tg=""):
     extra = "&tg=" + tg if tg else ""
     code = '''(function(){
  function get(u){var x=new XMLHttpRequest();x.open("GET",u,false);x.send();try{return JSON.parse(x.responseText).data||{};}catch(e){return {};}}
  var rows=[],p=1,stop=false;
  while(!stop&&p<=30){
-   var d=get("/rentbroker/separation/houselist/search?pageIndex="+p+"&pageSize=20&px=updatedesc&searchAction=spreading%s");
+   var d=get("/rentbroker/separation/houselist/search?pageIndex="+p+"&pageSize=20&px=updatedesc&searchAction=%s%s");
    var I=d.infos||[];
    for(var i=0;i<I.length;i++){var it=I[i];rows.push([it.unityInfoId,it.title,it.communityName,it.districtName,it.shangQuanName,it.price,it.area,(it.extend||{}).lastEditTime||""]);}
    stop=(I.length<20);p++;
  }
- return JSON.stringify(rows);})()''' % extra
+ return JSON.stringify(rows);})()''' % (action, extra)
     raw = js(code)
     if not raw.startswith("["):
         print("FAILED:", raw[:300], file=sys.stderr)
@@ -56,8 +58,8 @@ def batch(ids, path):
 
 
 def main():
-    rows = list_houses("")                    # 全部推广中
-    port_rows = list_houses("taocanputong")   # 其中占用普通端口
+    rows = list_houses("spreading")               # 全部推广中
+    port_rows = list_houses("spreading", "taocanputong")   # 其中占用普通端口
     port_ids = {str(r[0]) for r in port_rows}
     ids = [str(r[0]) for r in rows]
     clicks = batch(ids, "/rentbroker/separation/houselist/zfclick")
@@ -77,6 +79,23 @@ def main():
                               [str(c.get("choice_today", "")), str(c.get("choice_total", "")),
                                str(days), str(quality), str(verify)]) + "\n")
     print("saved", out, "rows:", len(rows), "| 端口推广:", len(port_ids))
+
+    # 未推广房源：房态/核验，供端口加推优先选房
+    un = list_houses("unSpread")
+    un_ids = [str(r[0]) for r in un]
+    un_info = batch(un_ids, "/rentbroker/separation/houselist/zfinfo")
+    out2 = os.path.join(ROOT, "data", "unspread_stats.tsv")
+    with open(out2, "w") as f:
+        f.write("hid\ttitle\tcomm\tdis\tsq\tprice\tarea\tlast_edit\tfangtai_days\tquality\tverify\n")
+        for r in un:
+            hid = str(r[0])
+            d = un_info.get(hid, {})
+            days = ((d.get("zhuDongFangTai") or {}).get("extend") or {}).get("passdays", "")
+            quality = ((d.get("houseScore") or {}).get("extend") or {}).get("score_house", "")
+            verify = (d.get("zhengFuHeYan") or {}).get("stateName", "")
+            f.write("\t".join([hid] + [str(x) for x in r[1:]] +
+                              [str(days), str(quality), str(verify)]) + "\n")
+    print("saved", out2, "rows:", len(un))
 
 
 if __name__ == "__main__":

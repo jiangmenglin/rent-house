@@ -30,9 +30,9 @@ python3 scripts/run_flow.py --dry-run   # 只算方案，不写入
 |---|---|---|
 | 0 登录 | 打开 `https://vip.anjuke.com/portal/login_mobile`，等待自动跳转 | `2` 登录失败 |
 | 1 标题 | 只改「未推广 + 核验成功」，生成 30 字标题 → 写入 → 核对 | `3` 核对未通过 |
-| 2 精选推广 | 读「还可推广」→ 候选 → 下单（30 币/天 × 2 天） | `4` 下单失败 |
-| 3 端口取舍 | 取数 → 算 40 端口方案 → 先取消后加推 → 回抓复核 | `5` 端口复核失败 |
-| 4 刷新今日编辑 | 处理「推广中且非今日编辑」的房源 | `6` 未达标 |
+| 2 精选推广 | 读「还可推广」→ 候选 → 下单（30 币/天 × 2 天） | —（失败不阻断） |
+| 3 端口取舍 | 取数 → 算 40 端口方案 → 先取消后加推 → 回抓复核 | `4` 端口复核失败 |
+| 4 刷新今日编辑 | 处理「推广中且非今日编辑」的房源 | `5` 未达标 |
 
 `0` 为全部通过。日志在 `logs/run_YYYYmmdd_HHMMSS.log`。
 
@@ -47,7 +47,7 @@ python3 scripts/run_flow.py --dry-run   # 只算方案，不写入
 | `gen_titles.py` | 生成 30 字标题 → `data/titles.csv` | 否 |
 | `map_poi.py` | 查某小区周边地标（调试用） | 否 |
 | `apply_titles.py` | 批量改标题 / 演练 / 核对 | `--apply` 是 |
-| `fetch_promotion_stats.py` | 抓点击、房态、端口标记 → `data/promotion_stats.tsv` | 否 |
+| `fetch_promotion_stats.py` | 抓推广中点击/房态/端口 → `promotion_stats.tsv`；未推广房态 → `unspread_stats.tsv` | 否 |
 | `plan_port_allocation.py` | 算 40 端口取舍方案 → `data/port_allocation_40.csv` | 否 |
 | `port_cancel.py` | 取消端口推广（下架） | 是 |
 | `port_add.py` | 加推端口 | 是 |
@@ -83,6 +83,7 @@ data/                        运行时数据与缓存
   listings.tsv               全库房源（最新一次抓取）
   titles.csv                 标题方案（含原标题，可回滚）
   promotion_stats.tsv        推广中房源的点击 / 房态 / 端口
+  unspread_stats.tsv         未推广房源的房态 / 核验（端口加推优先从这里选）
   port_allocation_40.csv     端口取舍方案
   map_cache/<小区>.json      高德 POI 缓存
   title_overrides.csv        人工指定标题（优先于地图）

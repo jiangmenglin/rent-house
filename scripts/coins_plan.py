@@ -41,13 +41,25 @@ def quota():
     return int(m.group(1)) if m else None
 
 
+def exceptions():
+    p = os.path.join(ROOT, "data", "coin_exceptions.txt")
+    out = set()
+    if os.path.exists(p):
+        for line in open(p):
+            line = line.strip()
+            if line and not line.startswith("#"):
+                out.add(line.split()[0])
+    return out
+
+
 def candidates():
+    exc = exceptions()
     targets = {}
     for r in csv.DictReader(open(os.path.join(ROOT, "data", "titles.csv"), encoding="utf-8-sig")):
         targets[r["房源编号"]] = r["新标题"]
     out = []
     for r in csv.DictReader(open(os.path.join(ROOT, "data", "listings.tsv")), delimiter="\t"):
-        if r["status"] != "unSpread" or r["verify"] != "核验成功":
+        if r["status"] != "unSpread" or r["verify"] != "核验成功" or r["hid"] in exc:
             continue
         if targets.get(r["hid"]) and (r["title"] or "").strip() == targets[r["hid"]].strip():
             out.append(r)

@@ -41,41 +41,60 @@ def main():
     keep = [r for r in port if f(r["fangtai_days"]) <= 10]
     # 2) 需要补的名额 = 40 - 剩余端口房
     need = TARGET - len(keep)
+    # 3) 优先从未推广（核验成功、标题已 30 字）里补
+    un = []
+    up = os.path.join(ROOT, "data", "unspread_stats.tsv")
+    if os.path.exists(up):
+        un = list(csv.DictReader(open(up), delimiter="\t"))
+    pool_un = [r for r in un
+               if r.get("verify") == "核验成功"
+               and (r.get("title") or "").startswith("无中介月付可短租")
+               and len(r.get("title") or "") == 30]
+    pool_un.sort(key=lambda r: (f(r["fangtai_days"]), r["hid"]))
+    add_un = pool_un[:max(0, need)]
+    # 4) 不够再从推广中（非端口、房态≤10，含精选）里按点击补
     pool = [r for r in cand if f(r["fangtai_days"]) <= 10]
     pool.sort(key=lambda r: (-f(r["click_total"]), f(r["fangtai_days"])))
-    add = pool[:max(0, need)]
+    add_sp = pool[:max(0, need - len(add_un))]
+    add = add_un + add_sp
 
     plan = []
     for r in rows:
         if r in drop:
             act = "取消"
-        elif r in add:
+        elif r in add_sp:
             act = "加推"
         elif r["is_port"] == "1":
             act = "保留"
         else:
             act = ""
-        plan.append((act, r))
+        plan.append((act, r, "推广中"))
+
+    for r in add_un:
+        plan.append(("加推", r, "未推广"))
 
     order = {"取消": 0, "加推": 1, "保留": 2, "": 3}
-    plan.sort(key=lambda x: (order[x[0]], -x[1]["score"], f(x[1]["fangtai_days"])))
+    plan.sort(key=lambda x: (order[x[0]], x[2] != "未推广", -f(x[1].get("score") or 0), f(x[1]["fangtai_days"])))
 
     with open(DST, "w", newline="", encoding="utf-8-sig") as fh:
         w = csv.writer(fh)
-        w.writerow(["建议", "房源编号", "小区", "商圈", "标题", "累计点击", "今日点击", "房态天数", "质量分", "综合分", "当前端口"])
-        for act, r in plan:
+        w.writerow(["建议", "房源编号", "小区", "商圈", "标题", "累计点击", "今日点击",
+                    "房态天数", "质量分", "综合分", "当前端口", "来源"])
+        for act, r, src in plan:
             if act == "":
                 continue
-            w.writerow([act, r["hid"], r["comm"], r["sq"], r["title"], r["click_total"],
-                        r["click_today"], r["fangtai_days"], r["quality"], r["score"],
-                        "是" if r["is_port"] == "1" else "否"])
+            w.writerow([act, r["hid"], r["comm"], r["sq"], r["title"], r.get("click_total", 0),
+                        r.get("click_today", 0), r["fangtai_days"], r.get("quality", ""), r.get("score", 0),
+                        "是" if r.get("is_port") == "1" else "否", src])
 
-    keep = sum(1 for a, _ in plan if a == "保留")
-    print("端口分布：保留 %d + 加推 %d = %d（取消 %d）" % (keep, len(add), keep + len(add), len(drop)))
-    for label, group in (("取消", drop), ("加推", add)):
+    keep_n = sum(1 for a, _, _ in plan if a == "保留")
+    print("端口分布：保留 %d + 加推 %d = %d（取消 %d）｜加推中未推广 %d、推广中 %d"
+          % (keep_n, len(add), keep_n + len(add), len(drop), len(add_un), len(add_sp)))
+    for label, group in (("取消", [(r, "推广中") for r in drop]),
+                         ("加推", [(r, s) for r, s in [(x[1], x[2]) for x in plan if x[0] == "加推"]])):
         print("--", label)
-        for r in group:
-            print("   %2s次 房态%2s天 分%2s  %s | %s" % (r["click_total"], r["fangtai_days"], r["score"], r["comm"], r["title"][:30]))
+        for r, src in group:
+            print("   [%s] 房态%2s天  %s | %s" % (src, r["fangtai_days"], r["comm"], (r.get("title") or "")[:30]))
     print("saved", DST)
 
 

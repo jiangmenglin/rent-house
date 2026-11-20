@@ -123,6 +123,45 @@ def submit():
     return r
 
 
+
+def detect_unpromotable():
+    """页面上标「不可推广」的房源（其平台勾选框为 disabled）"""
+    raw = js("""(function(){
+  var out=[];
+  [].slice.call(document.querySelectorAll('input[type=checkbox]')).forEach(function(cb){
+    var l=cb.closest('label'); var t=l?(l.innerText||''):'';
+    if(!/安居客|58平台/.test(t)) return;
+    if(!cb.disabled) return;
+    var n=cb, hops=0;
+    while(n && hops<10 && !/编号[:：]\\d+/.test(n.innerText||'')){n=n.parentElement;hops++;}
+    var m=n && (n.innerText||'').match(/编号[:：](\\d+)/);
+    if(m) out.push(m[1]);
+  });
+  var uniq={}; out.forEach(function(h){uniq[h]=1;});
+  return JSON.stringify(Object.keys(uniq));})()""")
+    try:
+        return json.loads(raw)
+    except Exception:
+        return []
+
+
+def add_exceptions(hids):
+    if not hids:
+        return
+    p = os.path.join(ROOT, "data", "coin_exceptions.txt")
+    old = set()
+    if os.path.exists(p):
+        for line in open(p):
+            line = line.strip()
+            if line and not line.startswith("#"):
+                old.add(line.split()[0])
+    with open(p, "a") as f:
+        for h in hids:
+            if h not in old:
+                f.write("%s\t不可推广\n" % h)
+                old.add(h)
+
+
 def main():
     dry = "--dry-run" in sys.argv
     src = os.path.join(ROOT, "data", "coin_candidates.csv")
@@ -143,6 +182,21 @@ def main():
     time.sleep(2)
     if not ok:
         print("设置页未加载出表单，放弃本次下单"); return 1
+
+    bad = detect_unpromotable()
+    if bad:
+        add_exceptions(bad)
+        keep = [h for h in ids.split(",") if h not in bad]
+        print("发现不可推广 %d 条，已记入 data/coin_exceptions.txt 并从本批移除：%s"
+              % (len(bad), ",".join(bad)))
+        if not keep:
+            print("本批全部不可推广，跳过下单"); return 1
+        ids = ",".join(keep)
+        navigate(SET % ids)
+        wait_until("document.querySelector('input[placeholder^=\"可设置\"]')")
+        time.sleep(2)
+        rows = [r for r in rows if r["房源编号"] in set(keep)]
+
     filled = fill_form()
     chk = js('''(function(){
   var boxes=[].slice.call(document.querySelectorAll('input[type=checkbox]'));

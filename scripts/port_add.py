@@ -40,8 +40,11 @@ def open_port():
  if(!tr) return 'norow';
  var cell=tr.querySelectorAll('td')[5];
  var sp=[].slice.call(cell.querySelectorAll('span')).filter(function(e){return (e.innerText||'').trim()==='端口';})[0];
- if(!sp) return 'noport:'+cell.innerText.replace(/\\s+/g,' ').slice(0,40);
- sp.click(); return 'clicked';})()''')
+ if(sp){sp.click();return 'clicked';}
+ var jt=[].slice.call(tr.querySelectorAll('li,span')).filter(function(e){
+   var t=(e.innerText||'').trim(); return t==='加推端口'||t==='加推';})[0];
+ if(jt){jt.click();return 'clicked_jt';}
+ return 'noport:'+cell.innerText.replace(/\\s+/g,' ').slice(0,40);})()''')
 
 
 def select_and_check():
@@ -64,6 +67,20 @@ def result_text():
     return js("(function(){var t=document.body.innerText.replace(/\\s+/g,' ');return t;})()")
 
 
+
+def switch_tab(name):
+    return js('''(function(){
+ var els=[].slice.call(document.querySelectorAll('div,span,a,li')).filter(function(e){
+   var t=(e.innerText||'').trim();
+   return t.indexOf(%s)===0 && e.children.length<=1;});
+ if(!els.length) return 'no';
+ els[0].click(); return 'ok';})()''' % repr(name))
+
+
+def row_state(hid):
+    return js("(function(){var tr=[].slice.call(document.querySelectorAll('tr')).filter(function(t){return (t.innerText||'').indexOf('%s')>-1;})[0];return tr?(/普通推广/.test(tr.innerText)?'alreadyspread':'ok'):'norow';})()" % hid)
+
+
 def main():
     hids = [h for h in sys.argv[1:] if h]
     log = open(os.path.join(ROOT, "logs", "port_add_%s.tsv" % time.strftime("%Y%m%d_%H%M%S")), "a")
@@ -71,14 +88,19 @@ def main():
     for hid in hids:
         nav(); time.sleep(4.5)
         search(hid); time.sleep(2.5)
-        st = js("(function(){var tr=[].slice.call(document.querySelectorAll('tr')).filter(function(t){return (t.innerText||'').indexOf('%s')>-1;})[0];return tr?(/普通推广/.test(tr.innerText)?'alreadyspread':'ok'):'norow';})()" % hid)
+        st = row_state(hid)
+        if st == "norow":
+            if switch_tab("未推广") == "ok":
+                time.sleep(3)
+                search(hid); time.sleep(2.5)
+                st = row_state(hid)
         if st != "ok":
             print(hid, "SKIP", st, flush=True)
             log.write("\t".join([time.strftime("%H:%M:%S"), hid, "SKIP", st]) + "\n")
             fail += 1
             continue
         r = open_port(); time.sleep(2.5)
-        if r != "clicked":
+        if r not in ("clicked", "clicked_jt"):
             print(hid, "FAIL open", r, flush=True)
             log.write("\t".join([time.strftime("%H:%M:%S"), hid, "OPEN_FAIL", r]) + "\n")
             fail += 1

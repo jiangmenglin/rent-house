@@ -11,9 +11,9 @@
   0 全部通过
   2 登录失败（需人工介入）
   3 标题核对未通过
-  4 精选推广下单失败
-  5 端口复核失败（未到 40 / 房态>10 未清 / 加推未生效）
-  6 今日编辑未达标
+  4 端口复核失败（未到 40 / 房态>10 未清 / 加推未生效）
+  5 今日编辑未达标
+（精选推广异常只记录，不阻断流程）
 """
 import csv, json, os, re, subprocess, sys, time
 
@@ -162,8 +162,7 @@ def step_coins(dry):
         return True
     code, _ = run(["scripts/coins_apply.py"] + (["--dry-run"] if dry else []))
     if code != 0 and not dry:
-        log("精选推广下单失败。")
-        return False
+        log("精选推广下单异常，记录后继续后续步骤（不阻断）。")
     return True
 
 
@@ -251,15 +250,14 @@ def main():
     if "titles" not in skip and not step_titles(dry):
         log("\n结果：标题核对未通过，请联系人工复核。")
         return 3
-    if "coins" not in skip and not step_coins(dry):
-        log("\n结果：精选推广下单失败，已停止。")
-        return 4
+    if "coins" not in skip:
+        step_coins(dry)
     if "ports" not in skip and not step_ports(dry):
         log("\n结果：端口步骤失败，已停止。")
-        return 5
+        return 4
     if "touch" not in skip and not step_touch(dry):
         log("\n结果：今日编辑未达标，已停止。")
-        return 6
+        return 5
     log("\n结果：全部通过。" + ("（dry-run 未写入）" if dry else ""))
     return 0
 
