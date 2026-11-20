@@ -51,7 +51,7 @@ python3 scripts/run_flow.py --dry-run   # 只算方案，不写入
 | `plan_port_allocation.py` | 算 40 端口取舍方案 → `data/port_allocation_40.csv` | 否 |
 | `port_cancel.py` | 取消端口推广（下架） | 是 |
 | `port_add.py` | 加推端口 | 是 |
-| `coins_plan.py` | 读精选推广剩余名额，产出候选 `data/coin_candidates.csv` | 否 |
+| `coins_plan.py` | 读精选名额；未推广候选为空时回退到「推广中普通推广」，产出 `data/coin_candidates.csv` | 否 |
 | `coins_apply.py` | 按候选下单精选推广（30 币/天 × 2 天） | 是（`--dry-run` 否） |
 | `touch_edit.py` | 刷新「今日编辑」 | `--apply` 是 |
 

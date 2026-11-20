@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""读「58推广 → 精选推广」的还可推广数量，并从未推广房源里挑出候选，输出 data/coin_candidates.csv
+"""生成「精选推广」候选 data/coin_candidates.csv
 
-候选条件（同时满足）：
-  1) status = unSpread
-  2) verify = 核验成功
-  3) 线上标题 == data/titles.csv 里的目标标题（已编辑过）
+选房顺序：
+  1) 未推广 + 核验成功 + 标题已是 30 字标准格式（优先）
+  2) 若未推广候选为 0：从「推广中 · 普通推广（占端口）」里挑核验成功、标题达标、
+     且当前不在精选推广中的房源
 
-只读，不下单。下单参数固定：单房源独立预算、每日 30 房产币、投放 2 天、最多 20 套/次。
+只读，不下单。下单参数：单房源独立预算、每日 30 房产币、投放 2 天、单批 ≤20 套。
 """
 import csv, json, os, re, subprocess, sys, time
 
@@ -16,6 +16,7 @@ EVAL = os.path.join(ROOT, "scripts", "eval_file.applescript")
 JS_TMP = "/tmp/dsh_coins_eval.js"
 URL = "https://vip.anjuke.com/threenets/mix/business/new-choice/zf/58/manage-list__sl"
 MAX_PER_BATCH = 20
+PRE = "无中介月付可短租"
 
 
 def js(code, timeout=25):
@@ -41,6 +42,28 @@ def quota():
     return int(m.group(1)) if m else None
 
 
+def featured_ids():
+    """抓「进行中」精选列表里的房源编号（分页）"""
+    ids, seen = [], set()
+    for page in range(1, 9):
+        if page > 1:
+            ok = js("""(function(){
+  var lis=[].slice.call(document.querySelectorAll('.ant-pagination li'));
+  for(var i=0;i<lis.length;i++){ if((lis[i].innerText||'').trim()==='%d'){ lis[i].click(); return 'ok'; } }
+  return 'no';})()""" % page)
+            if ok != "ok":
+                break
+            time.sleep(3)
+        txt = js('(function(){return document.body.innerText||"";})()')
+        found = re.findall(r"房源编号[:：]\s*(\d+)", txt)
+        new = [h for h in found if h not in seen]
+        if not new:
+            break
+        ids.extend(new)
+        seen.update(new)
+    return seen
+
+
 def exceptions():
     p = os.path.join(ROOT, "data", "coin_exceptions.txt")
     out = set()
@@ -52,19 +75,9 @@ def exceptions():
     return out
 
 
-def candidates():
-    exc = exceptions()
-    targets = {}
-    for r in csv.DictReader(open(os.path.join(ROOT, "data", "titles.csv"), encoding="utf-8-sig")):
-        targets[r["房源编号"]] = r["新标题"]
-    out = []
-    for r in csv.DictReader(open(os.path.join(ROOT, "data", "listings.tsv")), delimiter="\t"):
-        if r["status"] != "unSpread" or r["verify"] != "核验成功" or r["hid"] in exc:
-            continue
-        if targets.get(r["hid"]) and (r["title"] or "").strip() == targets[r["hid"]].strip():
-            out.append(r)
-    out.sort(key=lambda r: r["hid"], reverse=True)
-    return out
+def targets():
+    return {r["房源编号"]: r["新标题"]
+            for r in csv.DictReader(open(os.path.join(ROOT, "data", "titles.csv"), encoding="utf-8-sig"))}
 
 
 def main():
@@ -77,15 +90,43 @@ def main():
         print("READ_FAIL: 页面上没有找到「还可推广」")
         return 1
 
-    cand = candidates()[:max(0, q)]
+    exc = exceptions()
+    tgt = targets()
+
+    def titled(r):
+        t = (r.get("title") or "").strip()
+        return t.startswith(PRE) and len(t) == 30 and t == (tgt.get(r["hid"]) or "").strip()
+
+    # 1) 未推广优先
+    primary = []
+    for r in csv.DictReader(open(os.path.join(ROOT, "data", "listings.tsv")), delimiter="\t"):
+        if r["status"] == "unSpread" and r["verify"] == "核验成功" and r["hid"] not in exc and titled(r):
+            primary.append(r)
+    primary.sort(key=lambda r: r["hid"], reverse=True)
+
+    source = "未推广"
+    cand = primary
+    if not cand:
+        # 2) 回退：推广中的普通推广（占端口），且不在精选推广中
+        fids = featured_ids()
+        stats = list(csv.DictReader(open(os.path.join(ROOT, "data", "promotion_stats.tsv")),
+                                    delimiter="\t"))
+        cand = [r for r in stats
+                if r["is_port"] == "1" and r["verify"] == "核验成功"
+                and r["hid"] not in fids and r["hid"] not in exc and titled(r)]
+        cand.sort(key=lambda r: (-int(r["click_total"] or 0), int(r["fangtai_days"] or 999)))
+        source = "推广中普通推广"
+
+    cand = cand[:max(0, q)]
     path = os.path.join(ROOT, "data", "coin_candidates.csv")
     with open(path, "w", newline="", encoding="utf-8-sig") as f:
         w = csv.writer(f)
-        w.writerow(["建议", "房源编号", "小区", "标题", "核验状态"])
+        w.writerow(["建议", "房源编号", "小区", "标题", "核验状态", "来源"])
         for i, r in enumerate(cand):
-            w.writerow(["建议" if i < MAX_PER_BATCH else "备选", r["hid"], r["comm"], r["title"], r["verify"]])
-    print("还可推广: %s | 候选: %s | 本次建议: %s（单批上限 %d）"
-          % (q, len(cand), min(len(cand), MAX_PER_BATCH), MAX_PER_BATCH))
+            w.writerow(["建议" if i < MAX_PER_BATCH else "备选", r["hid"], r["comm"],
+                        r["title"], r["verify"], source])
+    print("还可推广: %s | 候选: %s（来源：%s）| 本次建议: %s（单批上限 %d）"
+          % (q, len(cand), source, min(len(cand), MAX_PER_BATCH), MAX_PER_BATCH))
     print("saved", path)
     for r in cand[:MAX_PER_BATCH]:
         print("  ", r["hid"], r["comm"], "|", r["title"])
