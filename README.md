@@ -2,6 +2,8 @@
 
 面向「移动经纪人（中国网络经纪人）」后台的一套自动化脚本：抓取房源、按地图生成 30 字标题、批量写入、40 个端口取舍、刷新今日编辑，并提供一键执行入口。
 
+> 当前版本：**v1.0.0**
+
 核心原则：**只走页面模拟人工操作，不直接调用保存接口**；每条动作都有回读校验和日志，可重复执行。
 
 ## 环境要求
@@ -126,7 +128,7 @@ git commit -m "说明这次改了什么"
 git log --oneline
 ```
 
-`data/title_overrides.csv`、`data/touch_exceptions.txt` 属于配置，会随代码一起入库。
+`data/title_overrides.csv`、`data/touch_exceptions.txt`、`data/coin_exceptions.txt` 属于配置，会随代码一起入库。
 
 ## 注意
 
