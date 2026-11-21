@@ -3,9 +3,8 @@
 """生成「精选推广」候选 data/coin_candidates.csv
 
 选房顺序：
-  1) 未推广 + 核验成功 + 标题已是 30 字标准格式（优先）
-  2) 若未推广候选为 0：从「推广中 · 普通推广（占端口）」里挑核验成功、标题达标、
-     且当前不在精选推广中的房源
+  只从「端口推广」的房源里选：核验成功、标题 30 字、且当前不在精选推广中。
+  非端口房源的精选到期后不再续加，推广中最终收敛为 40 条（端口 + 精选）。
 
 只读，不下单。下单参数：单房源独立预算、每日 30 房产币、投放 2 天、单批 ≤20 套。
 """
@@ -97,25 +96,15 @@ def main():
         t = (r.get("title") or "").strip()
         return t.startswith(PRE) and len(t) == 30 and t == (tgt.get(r["hid"]) or "").strip()
 
-    # 1) 未推广优先
-    primary = []
-    for r in csv.DictReader(open(os.path.join(ROOT, "data", "listings.tsv")), delimiter="\t"):
-        if r["status"] == "unSpread" and r["verify"] == "核验成功" and r["hid"] not in exc and titled(r):
-            primary.append(r)
-    primary.sort(key=lambda r: r["hid"], reverse=True)
-
-    source = "未推广"
-    cand = primary
-    if not cand:
-        # 2) 回退：推广中的普通推广（占端口），且不在精选推广中
-        fids = featured_ids()
-        stats = list(csv.DictReader(open(os.path.join(ROOT, "data", "promotion_stats.tsv")),
-                                    delimiter="\t"))
-        cand = [r for r in stats
-                if r["is_port"] == "1" and r["verify"] == "核验成功"
-                and r["hid"] not in fids and r["hid"] not in exc and titled(r)]
-        cand.sort(key=lambda r: (-int(r["click_total"] or 0), int(r["fangtai_days"] or 999)))
-        source = "推广中普通推广"
+    # 只给「端口推广」的房源加精选：推广中 = 40 条，这 40 条 = 端口 + 精选
+    fids = featured_ids()
+    stats = list(csv.DictReader(open(os.path.join(ROOT, "data", "promotion_stats.tsv")),
+                                delimiter="\t"))
+    cand = [r for r in stats
+            if r["is_port"] == "1" and r["verify"] == "核验成功"
+            and r["hid"] not in fids and r["hid"] not in exc and titled(r)]
+    cand.sort(key=lambda r: (-int(r["click_total"] or 0), int(r["fangtai_days"] or 999)))
+    source = "端口推广"
 
     cand = cand[:max(0, q)]
     path = os.path.join(ROOT, "data", "coin_candidates.csv")

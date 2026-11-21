@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""一键跑完移动经纪人租房流程：登录 → 标题 → 精选推广 → 端口取舍 → 刷新今日编辑。
+"""一键跑完移动经纪人租房流程：登录 → 标题 → 端口取舍 → 精选推广 → 刷新今日编辑。
 
 用法：
   python3 scripts/run_flow.py               # 全自动执行（有写入）
@@ -113,7 +113,7 @@ def plan_rows():
 # ---------------- 步骤 1：端口取舍 ----------------
 
 def step_ports(dry):
-    log("\n== [3/4] 端口推广取舍 ==")
+    log("\n== [2/4] 端口推广取舍 ==")
     run(["scripts/fetch_promotion_stats.py"])
     run(["scripts/plan_port_allocation.py"])
     drop, add, keep = plan_rows()
@@ -163,7 +163,7 @@ def coin_candidate_count():
 
 
 def step_coins(dry):
-    log("\n== [2/4] 精选推广 ==")
+    log("\n== [3/4] 精选推广 ==")
     for i in range(1, 7):
         run(["scripts/fetch_listings.py"])
         code, _ = run(["scripts/coins_plan.py"])
@@ -269,11 +269,11 @@ def main():
     if "titles" not in skip and not step_titles(dry):
         log("\n结果：标题核对未通过，请联系人工复核。")
         return 3
-    if "coins" not in skip:
-        step_coins(dry)
     if "ports" not in skip and not step_ports(dry):
         log("\n结果：端口步骤失败，已停止。")
         return 4
+    if "coins" not in skip:
+        step_coins(dry)
     if "touch" not in skip and not step_touch(dry):
         log("\n结果：今日编辑未达标，已停止。")
         return 5
