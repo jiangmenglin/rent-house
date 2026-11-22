@@ -48,6 +48,7 @@ def main():
         un = list(csv.DictReader(open(up), delimiter="\t"))
     pool_un = [r for r in un
                if r.get("verify") == "核验成功"
+               and f(r.get("fangtai_days")) <= 10
                and (r.get("title") or "").startswith("无中介月付可短租")
                and len(r.get("title") or "") == 30]
     pool_un.sort(key=lambda r: (f(r["fangtai_days"]), r["hid"]))
