@@ -59,9 +59,6 @@ def batch(ids, path):
 
 def main():
     rows = list_houses("spreading")               # 全部推广中
-    if not rows:
-        print("FAILED: 推广中列表为空（Chrome 是否在 vip.anjuke.com？），未覆盖数据文件", file=sys.stderr)
-        sys.exit(1)
     port_rows = list_houses("spreading", "taocanputong")   # 其中占用普通端口
     port_ids = {str(r[0]) for r in port_rows}
     ids = [str(r[0]) for r in rows]
