@@ -22,8 +22,11 @@
 ```bash
 cd /Users/jiangmenglin/workspace/rent_house
 python3 scripts/run_flow.py             # 全自动执行（启动时自动 caffeinate，防熄屏）
-./run.sh                                # 同上，显式用 caffeinate 包一层
-python3 scripts/run_flow.py --dry-run   # 只算方案，不写入
+```
+or
+```bash
+cd /Users/jiangmenglin/workspace/rent_house
+./run.sh                                # 同上，显式
 ```
 
 一键脚本按顺序执行五步，任一步失败即停：
