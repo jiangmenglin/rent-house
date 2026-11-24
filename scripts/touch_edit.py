@@ -101,6 +101,24 @@ def save():
     return "UNKNOWN"
 
 
+
+def ensure_property_type():
+    """物业类型为空时选「普通住宅」，否则平台保存不生效"""
+    return js('''(function(){
+  function leafs(txt){return [].slice.call(document.querySelectorAll('*')).filter(function(e){
+    return (e.innerText||'').trim()===txt && e.children.length===0;});}
+  var lab=leafs('物业类型')[0];
+  if(!lab) return 'nolabel';
+  var box=lab.parentElement.parentElement;
+  var radios=[].slice.call(box.querySelectorAll('input[type=radio]'));
+  if(!radios.length) return 'noradio';
+  if(radios.some(function(x){return x.checked;})) return 'ok';
+  var opt=[].slice.call(box.querySelectorAll('*')).filter(function(e){
+    return (e.innerText||'').trim()==='普通住宅' && e.children.length===0;})[0];
+  if(!opt) return 'noopt';
+  opt.click(); return 'set';})()''')
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--apply", action="store_true")
@@ -138,6 +156,9 @@ def main():
             line = "DRY_OK"
             ok += 1
         else:
+            pt = ensure_property_type()
+            if pt in ("set", "ok"):
+                time.sleep(0.6)
             ensure_rules()
             res = save()
             line = res

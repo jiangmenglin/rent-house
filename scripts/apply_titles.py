@@ -79,7 +79,9 @@ def save():
         t0 = time.time()
         while time.time() - t0 < 18:
             r = js('(function(){var t=document.body.innerText;return t.indexOf("保存成功")>-1?"OK":(t.indexOf("保存失败")>-1?"FAIL":"wait");})()')
-            if r == "OK": return "OK"
+            if r == "OK":
+                js('(function(){var b=[].slice.call(document.querySelectorAll(".ant-modal button")).filter(function(x){return (x.innerText||"").trim()==="知道了";})[0];if(b)b.click();return 1;})()')
+                return "OK"
             if r == "FAIL": return "FAIL"
             m = js('(function(){var m=document.querySelector(".ant-modal-body");return m?m.innerText.slice(0,160):"";})()')
             if "偏差较大" in m or "纠偏" in m:
@@ -107,6 +109,27 @@ def audit():
  return JSON.stringify(out);})()'''
     raw = js(code)
     return json.loads(raw) if raw.startswith("{") else {}
+
+
+
+
+def ensure_property_type():
+    """物业类型为空时选「普通住宅」，否则平台保存不生效"""
+    r = js('''(function(){
+  function leafs(txt){return [].slice.call(document.querySelectorAll('*')).filter(function(e){
+    return (e.innerText||'').trim()===txt && e.children.length===0;});}
+  var lab=leafs('物业类型')[0];
+  if(!lab) return 'nolabel';
+  var box=lab.parentElement.parentElement;
+  var radios=[].slice.call(box.querySelectorAll('input[type=radio]'));
+  if(!radios.length) return 'noradio';
+  if(radios.some(function(x){return x.checked;})) return 'ok';
+  var opt=[].slice.call(box.querySelectorAll('*')).filter(function(e){
+    return (e.innerText||'').trim()==='普通住宅' && e.children.length===0;})[0];
+  if(!opt) return 'noopt';
+  opt.click(); return 'set';})()''')
+    return r
+
 
 def main():
     ap = argparse.ArgumentParser()
@@ -166,6 +189,9 @@ def main():
         elif not args.apply:
             line = "DRY_OK"; detail = "校验通过，未写入"
         else:
+            pt = ensure_property_type()
+            if pt in ("set", "ok"):
+                time.sleep(0.6)
             ensure_rules()
             if not set_title(new):
                 line = "SET_FAIL"; detail = "写入后回读不一致"
