@@ -9,7 +9,17 @@
 Key 读取顺序：环境变量 AMAP_KEY > data/amap_key.txt
 没有 key 时 available() 返回 False，gen_titles.py 自动退回旧的地标词表逻辑。
 """
-import json, os, re, time, urllib.parse, urllib.request
+import json, os, re, socket, time, urllib.parse, urllib.request
+
+# 本机 IPv6 不通时，urllib 会先连 IPv6 并挂到超时；这里强制走 IPv4
+_orig_getaddrinfo = socket.getaddrinfo
+
+
+def _getaddrinfo_ipv4(host, port, family=0, type=0, proto=0, flags=0):
+    return _orig_getaddrinfo(host, port, socket.AF_INET, type, proto, flags)
+
+
+socket.getaddrinfo = _getaddrinfo_ipv4
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CACHE_DIR = os.path.join(ROOT, "data", "map_cache")
